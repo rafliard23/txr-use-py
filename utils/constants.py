@@ -1,4 +1,4 @@
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 MAIN_AUTHOR = "Credits: \n\
 trumank⠀\t - uesave-cli \n\
 TomSchimansky \t - CustomTkinter \n\
@@ -60,6 +60,66 @@ SET_WRITE_PLAYER_KEY = [
     ("Day_0", "Int"),
     ("MaxGarageMyCarNum_0", "Int")
 ]
+
+CAR_TRANSMISSION_DEFAULTS = {
+    "NumberOfGears_0": 5,
+    "ReverseGearRatio_0": 3.484,
+    "FinalGearRatio_0": 4.3,
+    "GearRatios_0": [3.587, 2.022, 1.384, 1.0, 0.861]
+}
+
+CAR_SETTINGS_META = [
+    ("LSD Front Initial Torque", "ECarSetting::LSDFrontInitialTorque", 0, 10, 5),
+    ("LSD Front Ratio", "ECarSetting::LSDFrontRatio", 0, 10, 5),
+    ("LSD Rear Initial Torque", "ECarSetting::LSDRearInitialTorque", 0, 10, 5),
+    ("LSD Rear Ratio", "ECarSetting::LSDRearRatio", 0, 10, 5),
+    ("Camber Front", "ECarSetting::CamberFront", -10, 10, 0),
+    ("Camber Rear", "ECarSetting::CamberRear", -10, 10, 0),
+    ("Toe Front", "ECarSetting::ToeFront", -10, 10, 0),
+    ("Toe Rear", "ECarSetting::ToeRear", -10, 10, 0),
+    ("Spring Front", "ECarSetting::SpringFront", -5, 5, 0),
+    ("Spring Rear", "ECarSetting::SpringRear", -5, 5, 0),
+    ("Damper Front", "ECarSetting::DumperFront", -15, 15, 0),
+    ("Damper Rear", "ECarSetting::DumperRear", -15, 15, 0),
+    ("Damper Balance Front", "ECarSetting::DumperBalanceFront", 0, 100, 50),
+    ("Damper Balance Rear", "ECarSetting::DumperBalanceRear", 0, 100, 50),
+    ("Stabilizer Front", "ECarSetting::StabilizerFront", -5, 5, 0),
+    ("Stabilizer Rear", "ECarSetting::StabilizerRear", -5, 5, 0),
+    ("Ride Height Front", "ECarSetting::RideHeightFront", -5, 5, 0),
+    ("Ride Height Rear", "ECarSetting::RideHeightRear", -5, 5, 0),
+    # ("Downforce", "ECarSetting::Downforce", 0, 100, 0),  # Reserved: currently unsupported in-game.
+    ("Brake Balance Front", "ECarSetting::BrakeBalaneFront", -10, 0, 0),
+    ("Brake Balance Rear", "ECarSetting::BrakeBalaneRear", -10, 0, 0),
+    # ("Traction Control", "ECarSetting::TractionControl", 0, 100, 0),  # Reserved: currently unsupported in-game.
+    ("ABS", "ECarSetting::ABS", 0, 1, 1),
+    ("Offset Front", "ECarSetting::OffsetFront", 0, 10, 0),
+    ("Offset Rear", "ECarSetting::OffsetRear", 0, 10, 0),
+    ("LSD Type Front", "ECarSetting::LSDTypeFront", 0, 2, 0),
+    ("LSD Type Rear", "ECarSetting::LSDTypeRear", 0, 2, 0),
+    ("TCS", "ECarSetting::TCS", 0, 1, 1),
+    ("Torque Balance", "ECarSetting::TorqueBalane", 0, 100, 50),
+    ("Num", "ECarSetting::Num", 0, 0, 0),
+]
+
+CAR_SETTING_CHOICES = {
+    "ECarSetting::LSDTypeFront": {
+        0: "1",
+        1: "1.5",
+        2: "2",
+    },
+    "ECarSetting::LSDTypeRear": {
+        0: "1",
+        1: "1.5",
+        2: "2",
+    }
+}
+
+CAR_SETTING_SCALES = {
+    "ECarSetting::CamberFront": 10,
+    "ECarSetting::CamberRear": 10,
+    "ECarSetting::RideHeightFront": 10,
+    "ECarSetting::RideHeightRear": 10,
+}
 
 # ----- JSON Player Data Template ----- #
 

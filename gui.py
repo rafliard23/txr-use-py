@@ -76,12 +76,15 @@ class control_section(ctk.CTkFrame):
         IsPathValid = utils.io.get_save_file()
         if (IsPathValid):
             self.save_dir = IsPathValid
-            utils.io.sav_to_json(self.save_dir)
-            utils.io.load_json()
-            utils.io.check_is_player_data_complete()
-            self.open_act_player_data_handler()
-            self.open_act_vehicle_list_handler()
-            self.open_act_player_stats_handler()
+            try:
+                utils.io.sav_to_json(self.save_dir)
+                utils.io.load_json()
+                utils.io.check_is_player_data_complete()
+                self.open_act_player_data_handler()
+                self.open_act_vehicle_list_handler()
+                self.open_act_player_stats_handler()
+            except Exception as ex:
+                messagebox.showerror("Open Failed", f"Failed to load save file:\n{ex}")
         else:
             pass
         # self.open_callback_debug()
@@ -91,8 +94,11 @@ class control_section(ctk.CTkFrame):
             utils.io.backup_save_file(self.save_dir)
             self.button_apply_callback()
             # utils.io.backup_save_file(self.save_dir) # TO DO HERE
-            utils.io.json_to_sav(self.save_dir)
-            messagebox.showinfo("Save Complete", "All change(s) has been saved!")
+            try:
+                utils.io.json_to_sav(self.save_dir)
+                messagebox.showinfo("Save Complete", "All change(s) has been saved!")
+            except Exception as ex:
+                messagebox.showerror("Save Failed", f"Failed to save file:\n{ex}")
         else:
             messagebox.showwarning("Warning!", "Load save file first!")
 
@@ -102,21 +108,32 @@ class control_section(ctk.CTkFrame):
         if (saveas_dir):
             utils.io.backup_save_file(saveas_dir)
             self.button_apply_callback()
-            utils.io.json_to_sav(saveas_dir)
-            messagebox.showinfo("Save Complete", "All change(s) has been saved!")
+            try:
+                utils.io.json_to_sav(saveas_dir)
+                messagebox.showinfo("Save Complete", "All change(s) has been saved!")
+            except Exception as ex:
+                messagebox.showerror("Save Failed", f"Failed to save file:\n{ex}")
         else:
             pass
         
     def button_apply_callback(self) -> None:
         # We save the player data first
         data = self.player_data.get_entry_player_data()
-        utils.io.set_player_data(data)
+        err = utils.io.set_player_data(data)
+        if err:
+            messagebox.showwarning("Warning!", err)
     
         # Afterward we save the vehicle upgrade
         id = self.vehicle_list.get_last_selected_id()
         if id != 0:
             data = self.vehicle_upgrades.get_optionMenu_edit(id)
             utils.io.set_vehicle_upgrade(data, id)
+
+            data = self.car_settings.get_settings_edit(id)
+            if data:
+                err = utils.io.set_selected_car_settings(data, id)
+                if err:
+                    messagebox.showwarning("Warning!", err)
         
         # Now we refresh player stats
         self.open_act_player_stats_handler()
@@ -131,6 +148,7 @@ class control_section(ctk.CTkFrame):
         last_data = self.vehicle_list.get_last_selected_vehicle()
         ret = utils.io.set_vehicle_preset(last_data)
         self.vehicle_upgrades.get_vehicle_upgrades()
+        self.car_settings.get_car_settings()
         if ret:
             messagebox.showinfo("Car Preset Imported!", f"Preset has been applied to #{last_data[0]}-{last_data[1]}")
 
@@ -308,11 +326,8 @@ class player_data_tab(ctk.CTkFrame):
 
     def get_entry_player_data(self) -> list:
         value = []
-
-        # This one handy for checking whether it's empty or not for later
-        checker = 0
         for i, entry in enumerate(self.entries):
-            temp_value = entry.get()
+            temp_value = entry.get().strip()
             if ',' in temp_value or '.' in temp_value and i != 8:
                 temp_value = temp_value.replace(',', '') \
                                        .replace('.', '')
@@ -320,9 +335,7 @@ class player_data_tab(ctk.CTkFrame):
             else:
                 temp_value = temp_value.replace(',', '')
                 value.append(temp_value)
-            checker += value[i].__sizeof__()
 
-        value.append(checker)
         return value
     
     def get_org_player_data(self) -> list[int | float]:
@@ -401,6 +414,7 @@ class vehicle_list_tab(ctk.CTkScrollableFrame):
         # Update UI element in Control frame, and Vehicle Upgrades attribute
         self.control_frame.show_last_selected()
         self.vehicle_upgrades.get_vehicle_upgrades()
+        self.car_settings.get_car_settings()
         
         # Print the button's unique ID to the console
         # print(f"Button clicked: ID {id}")
@@ -521,6 +535,239 @@ class vehicle_upgrade_tab(ctk.CTkFrame):
                                            "Check repository wiki for valid Aura ID.")
         utils.utils.ToolTip(self.levels[15], "Your vehicle mileages.\n"
                                             "Should write the decimal using period/dot (.)")
+
+
+class car_settings_tab(ctk.CTkScrollableFrame):
+    def __init__(self, master, **kwargs) -> None:
+        super().__init__(master, **kwargs)
+
+        self.grid(row=0, column=0, sticky="nsew")
+        master.grid_columnconfigure(0, weight=1)
+        master.grid_rowconfigure(0, weight=1)
+
+        # Per-car LSD display mode override. Auto keeps both sides visible.
+        self.lsd_mode_by_car = {}
+        self.lsd_modes = [
+            "Auto (detect 4WD)",
+            "FR/RR (rear LSD only)",
+            "FF/FWD (front LSD only)",
+            "4WD/AWD (front + rear LSD)",
+        ]
+
+        self.placeholder = ctk.CTkLabel(self, text="Select a vehicle to edit car settings")
+        self.placeholder.grid(row=0, column=0, padx=10, pady=10, sticky="w")
+
+    def _get_lsd_mode(self, car_id: int) -> str:
+        return self.lsd_mode_by_car.get(car_id, self.lsd_modes[0])
+
+    def _set_lsd_mode(self, selected_mode: str) -> None:
+        car_id = self.vehicle_list.get_last_selected_id()
+        if car_id != 0:
+            self.lsd_mode_by_car[car_id] = selected_mode
+            self.get_car_settings()
+
+    def _is_lsd_setting_visible(self, enum_key: str, selected_mode: str, is_4wd: bool) -> bool:
+        front_keys = {
+            "ECarSetting::LSDFrontInitialTorque",
+            "ECarSetting::LSDFrontRatio",
+            "ECarSetting::LSDTypeFront",
+        }
+        rear_keys = {
+            "ECarSetting::LSDRearInitialTorque",
+            "ECarSetting::LSDRearRatio",
+            "ECarSetting::LSDTypeRear",
+        }
+
+        if selected_mode == self.lsd_modes[0]:
+            # Auto mode only distinguishes 4WD reliably.
+            # Non-4WD defaults to rear-only until user picks FF/FWD manually.
+            selected_mode = self.lsd_modes[3] if is_4wd else self.lsd_modes[1]
+
+        if enum_key in front_keys:
+            return selected_mode != self.lsd_modes[1]
+        if enum_key in rear_keys:
+            return selected_mode != self.lsd_modes[2]
+        return True
+
+    def _should_show_car_setting(self, enum_key: str, selected_mode: str, is_4wd: bool) -> bool:
+        """Determine if a car setting should be shown based on car type and mode.
+        
+        Args:
+            enum_key: Setting enum key (e.g., 'ECarSetting::TorqueBalane')
+            selected_mode: LSD display mode (Auto, FR/RR, FF/FWD, 4WD/AWD)
+            is_4wd: Whether the car is detected as 4WD
+            
+        Returns:
+            True if setting should be shown, False otherwise
+        """
+        # TorqueBalance: only show for 4WD vehicles
+        if enum_key == "ECarSetting::TorqueBalane":
+            return is_4wd
+        
+        # All other settings (LSD-related): use existing logic
+        return self._is_lsd_setting_visible(enum_key, selected_mode, is_4wd)
+
+    def clean_widget(self) -> None:
+        for widget in self.winfo_children():
+            widget.destroy()
+
+    def get_car_settings(self) -> None:
+        id = self.vehicle_list.get_last_selected_id()
+        if id != 0:
+            self.current_car_id = id
+            data = utils.io.get_selected_car_settings(id)
+            self.clean_widget()
+            if data:
+                self.set_car_settings(data)
+        else:
+            self.clean_widget()
+            self.placeholder = ctk.CTkLabel(self, text="Select a vehicle to edit car settings")
+            self.placeholder.grid(row=0, column=0, padx=10, pady=10, sticky="w")
+
+    def set_car_settings(self, data: dict) -> None:
+        self.tx_entries = {}
+        self.gear_ratio_entries = []
+        self.setting_entries = {}
+        selected_mode = self._get_lsd_mode(self.current_car_id)
+        is_4wd = bool(data.get("is_4wd", False))
+
+        row = 0
+        title = ctk.CTkLabel(self, text="Transmission", font=ctk.CTkFont(size=15, weight="bold"))
+        title.grid(row=row, column=0, padx=10, pady=(8, 4), sticky="w")
+        row += 1
+
+        # Number of gears is read-only in-game, so we display it without edit control.
+        self.number_of_gears = int(data["number_of_gears"])
+        gears_label = ctk.CTkLabel(self, text="Number of Gears")
+        gears_label.grid(row=row, column=0, padx=10, pady=4, sticky="w")
+        gears_value = ctk.CTkLabel(self, text=str(self.number_of_gears))
+        gears_value.grid(row=row, column=1, padx=10, pady=4, sticky="e")
+        row += 1
+
+        transmission_rows = [
+            ("Reverse Gear Ratio", "reverse_gear_ratio"),
+            ("Final Gear Ratio", "final_gear_ratio"),
+        ]
+
+        for label_text, key in transmission_rows:
+            label = ctk.CTkLabel(self, text=label_text)
+            label.grid(row=row, column=0, padx=10, pady=4, sticky="w")
+
+            default_value = data[key]
+            entry = ctk.CTkEntry(self, width=180, placeholder_text=str(default_value))
+            entry.grid(row=row, column=1, padx=10, pady=4, sticky="e")
+            self.tx_entries[key] = (entry, default_value)
+            row += 1
+
+        ratio_title = ctk.CTkLabel(self, text="Gear Ratios", font=ctk.CTkFont(size=15, weight="bold"))
+        ratio_title.grid(row=row, column=0, padx=10, pady=(12, 4), sticky="w")
+        row += 1
+
+        gear_count = max(self.number_of_gears, len(data["gear_ratios"]))
+        ratios = list(data["gear_ratios"])
+        while len(ratios) < gear_count:
+            ratios.append(1.0)
+
+        for index in range(gear_count):
+            label = ctk.CTkLabel(self, text=f"Gear {index + 1} Ratio")
+            label.grid(row=row, column=0, padx=10, pady=4, sticky="w")
+
+            default_ratio = ratios[index]
+            entry = ctk.CTkEntry(self, width=180, placeholder_text=str(default_ratio))
+            entry.grid(row=row, column=1, padx=10, pady=4, sticky="e")
+            self.gear_ratio_entries.append((entry, default_ratio))
+            row += 1
+
+        setting_title = ctk.CTkLabel(self, text="Handling Settings", font=ctk.CTkFont(size=15, weight="bold"))
+        setting_title.grid(row=row, column=0, padx=10, pady=(12, 4), sticky="w")
+        row += 1
+
+        mode_label = ctk.CTkLabel(self, text="LSD display mode")
+        mode_label.grid(row=row, column=0, padx=10, pady=(2, 6), sticky="w")
+        self.lsd_mode_var = ctk.StringVar(value=selected_mode)
+        mode_menu = ctk.CTkOptionMenu(self, width=220,
+                                      values=self.lsd_modes,
+                                      variable=self.lsd_mode_var,
+                                      command=self._set_lsd_mode)
+        mode_menu.grid(row=row, column=1, padx=10, pady=(2, 6), sticky="e")
+        row += 1
+
+        if selected_mode == self.lsd_modes[0]:
+            auto_text = "Auto detect result: 4WD/AWD (front + rear)" if is_4wd else "Auto detect result: non-4WD (rear only by default)"
+            auto_note = ctk.CTkLabel(self, text=auto_text)
+            auto_note.grid(row=row, column=0, columnspan=2, padx=10, pady=(0, 6), sticky="w")
+            row += 1
+
+        for display_name, enum_key, min_value, max_value, default in utils.constants.CAR_SETTINGS_META:
+            # Internal counter setting should not be edited from UI.
+            if enum_key == "ECarSetting::Num":
+                continue
+
+            if not self._should_show_car_setting(enum_key, selected_mode, is_4wd):
+                continue
+
+            if enum_key in utils.constants.CAR_SETTING_CHOICES:
+                range_text = " / ".join(utils.constants.CAR_SETTING_CHOICES[enum_key].values())
+            elif (min_value, max_value) == (0, 1):
+                range_text = "0 or 1"
+            else:
+                range_text = f"{min_value}..{max_value}"
+            label = ctk.CTkLabel(self, text=f"{display_name} ({range_text})")
+            label.grid(row=row, column=0, padx=10, pady=4, sticky="w")
+
+            current_value = data["settings"].get(enum_key, default)
+
+            if enum_key in utils.constants.CAR_SETTING_CHOICES:
+                choice_map = utils.constants.CAR_SETTING_CHOICES[enum_key]
+                current_value = choice_map.get(current_value, str(current_value))
+                option_var = ctk.StringVar(value=current_value)
+                entry = ctk.CTkOptionMenu(self, width=180,
+                                          values=list(choice_map.values()),
+                                          variable=option_var)
+            elif enum_key in utils.constants.CAR_SETTING_SCALES:
+                scaled_values = [str(value) for value in range(min_value, max_value + 1)]
+                option_var = ctk.StringVar(value=str(current_value))
+                entry = ctk.CTkOptionMenu(self, width=180,
+                                          values=scaled_values,
+                                          variable=option_var)
+            else:
+                entry = ctk.CTkEntry(self, width=180, placeholder_text=str(current_value))
+
+            entry.grid(row=row, column=1, padx=10, pady=4, sticky="e")
+            self.setting_entries[enum_key] = (entry, current_value)
+            row += 1
+
+    def get_settings_edit(self, id: int) -> dict | None:
+        if id == 0 or not hasattr(self, "tx_entries"):
+            return None
+
+        reverse_raw = self.tx_entries["reverse_gear_ratio"][0].get().strip()
+        final_raw = self.tx_entries["final_gear_ratio"][0].get().strip()
+
+        number_of_gears = self.number_of_gears
+        reverse_gear_ratio = reverse_raw if reverse_raw else self.tx_entries["reverse_gear_ratio"][1]
+        final_gear_ratio = final_raw if final_raw else self.tx_entries["final_gear_ratio"][1]
+
+        gear_ratios = []
+        for entry, default in self.gear_ratio_entries:
+            value = entry.get().strip()
+            gear_ratios.append(value if value else default)
+
+        settings = {}
+        for enum_key, (entry, default) in self.setting_entries.items():
+            if enum_key in utils.constants.CAR_SETTING_CHOICES or enum_key in utils.constants.CAR_SETTING_SCALES:
+                settings[enum_key] = entry.get()
+            else:
+                value = entry.get().strip()
+                settings[enum_key] = value if value else default
+
+        return {
+            "number_of_gears": number_of_gears,
+            "reverse_gear_ratio": reverse_gear_ratio,
+            "final_gear_ratio": final_gear_ratio,
+            "gear_ratios": gear_ratios,
+            "settings": settings,
+        }
         
 class status_section(ctk.CTkFrame):
     def __init__(self, master, **kwargs) -> None:
@@ -571,7 +818,7 @@ class App(ctk.CTk):
         # Set window attributes
         self.title("Tokyo Xtreme Racer - Save Editor")
         self.iconbitmap('./app.ico')
-        self.geometry(f"{860}x{720}")
+        self.geometry(f"{1000}x{720}")
 
         # Bootstrap things
         utils.io.check_tmp_exist()
@@ -579,10 +826,11 @@ class App(ctk.CTk):
         utils.io.set_default_backup_dir()
 
         # Adjust rows and columns
-        self.grid_columnconfigure(2, weight=1)
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(2, weight=0)
 
         # create TabView
-        self.tab_view = ctk.CTkTabview(self, command=self.on_tab_change, width=360)
+        self.tab_view = ctk.CTkTabview(self, command=self.on_tab_change)
         self.tab_view.grid(row=0, rowspan=4, column=1, padx=10,
                            pady=(5,10), sticky="nsew")
         
@@ -609,6 +857,10 @@ class App(ctk.CTk):
         self.vehicle_upgrades_tab = self.tab_view.add("Vehicle Upgrades")
         self.vehicle_upgrades = vehicle_upgrade_tab(self.vehicle_upgrades_tab)
 
+        # Car settings
+        self.car_settings_tab = self.tab_view.add("Car Settings")
+        self.car_settings = car_settings_tab(self.car_settings_tab)
+
         # We set controllers & keybinds here
         self.set_controller()
         self.set_keybind()
@@ -618,6 +870,7 @@ class App(ctk.CTk):
         self.player_data.control_frame = self.control_frame
         self.vehicle_list.control_frame = self.control_frame
         self.vehicle_upgrades.control_frame = self.control_frame
+        self.car_settings.control_frame = self.control_frame
 
         self.player_stats.control_frame = self.control_frame
         self.player_stats.vehicle_list = self.vehicle_list
@@ -625,11 +878,14 @@ class App(ctk.CTk):
         # Tab with Tab
         self.vehicle_list.vehicle_upgrades = self.vehicle_upgrades
         self.vehicle_upgrades.vehicle_list = self.vehicle_list
+        self.vehicle_list.car_settings = self.car_settings
+        self.car_settings.vehicle_list = self.vehicle_list
         
         # Reference for control_frame
         self.control_frame.player_data = self.player_data
         self.control_frame.vehicle_list = self.vehicle_list
         self.control_frame.vehicle_upgrades = self.vehicle_upgrades
+        self.control_frame.car_settings = self.car_settings
         self.control_frame.tab_view = self.tab_view
 
         self.control_frame.player_stats = self.player_stats
@@ -656,6 +912,9 @@ class App(ctk.CTk):
         if current_tab == "Vehicle Upgrades":
             self.control_frame.hide_car_rm_add()
             self.control_frame.show_preset_io()
+        if current_tab == "Car Settings":
+            self.control_frame.hide_car_rm_add()
+            self.control_frame.hide_preset_io()
         if current_tab == "Player Data":
             self.control_frame.hide_car_rm_add()
             self.control_frame.hide_preset_io()
