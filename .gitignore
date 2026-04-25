@@ -7,3 +7,8 @@ txr_use/**
 notes/**
 utils/__pycache__/**
 **.drawio
+
+# Temporary files
+_compare_*.py
+_check_*.py
+temp_*.py

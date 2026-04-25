@@ -70,6 +70,47 @@ All vehicle upgrades type and car' mileage data are editable. Car (chassis) swap
 - Aura Swap (Added in v1.2.0)
 - Vehicle mileage
 
+### Car Settings (Added in v1.3.0)
+
+<img src="https://raw.githubusercontent.com/rafliard23/txr-use-py/refs/heads/main/img/txr_use-car_settings.png"  width="650">
+
+Advanced tuning setup for precise car performance customization. This comprehensive feature allows you to adjust transmission and handling parameters for each vehicle in your garage.
+
+**Transmission Settings:**
+- Number of Gears (read-only, displays current gear count)
+- Reverse Gear Ratio
+- Final Gear Ratio
+- Individual Gear Ratios (1st through 6th gear)
+
+**Handling Settings (23 parameters):**
+- **LSD (Limited Slip Differential):**
+  - Front/Center/Rear Initial Torque (0-10)
+  - Front/Center/Rear Ratio (0-10)
+  - Front/Rear LSD Type (1 / 1.5 / 2 ratio options)
+  - Torque Balance - Center differential ratio (4WD only, 0-100)
+- **Suspension:**
+  - Camber Front/Rear (-1.0 to 1.0°)
+  - Toe Front/Rear (-10 to 10)
+  - Spring Front/Rear (-5 to 5)
+  - Damper Front/Rear (-15 to 15)
+  - Damper Balance Front/Rear (0-100)
+  - Stabilizer Front/Rear (-5 to 5)
+  - Ride Height Front/Rear (-0.5 to 0.5 cm)
+- **Brakes:**
+  - Brake Balance Front/Rear (-10 to 0)
+- **Wheels:**
+  - Wheel Offset Front/Rear (0-10)
+- **Driver Assists:**
+  - ABS (On/Off)
+  - TCS (Traction Control System) (On/Off)
+
+**Advanced Features:**
+- **4WD Auto-Detection:** Automatically detects 4WD vehicles and displays appropriate LSD settings (Front + Rear) and Torque Balance parameter
+- **Drivetrain-Aware UI:** Displays relevant LSD settings based on vehicle type (FF/FR/4WD)
+- **LSD Display Mode Selector:** Manual override to switch between Auto, FR/RR, FF/FWD, and 4WD/AWD modes for fine-tuning control
+- **Display Value Scaling:** Camber and Ride Height show user-friendly decimal values (e.g., -1.0 to 1.0) while internally stored with appropriate scaling
+- **Selective Update:** Prevents cross-axis data corruption when saving settings on different drivetrain types
+
 ### Vehicle Preset
 
 Added in v1.2.0, it is possible to share your car preset as file and import car preset into other instance of car. This feature was under [Livery Tool](https://github.com/rafliard23/txr-livery-editor-py) and now merged into save editor. All data that shared in the preset file:
